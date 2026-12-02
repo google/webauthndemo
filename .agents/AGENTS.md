@@ -22,7 +22,7 @@ WebAuthnDemo (`https://try-webauthn.appspot.com`) is Google's reference TypeScri
 
 The backend runs on Node.js (v24+, native ES modules compiled from `.mts` to `.mjs`) using Express, `express-handlebars` for HTML template rendering, and `express-session` persisted to Google Cloud Firestore via `firebase-admin`. Server-side WebAuthn ceremony generation and verification are powered by `@simplewebauthn/server`, with authenticator metadata resolved from `aaguid` (`passkey-authenticator-aaguids`). User sign-in is handled by Firebase Authentication (`firebase` and `firebaseui` on the client, verified on the server via `firebase-admin/auth`).
 
-The frontend lives under `src/public/` and is built with TypeScript, Lit (`lit`), Material Web Components (`@material/mwc-*`, `@material/card`, `@material/ripple`), `cbor-web` for client-side CBOR decoding, and `@alenaksu/json-viewer` for interactive payload inspection. Rollup (`rollup.config.js`) bundles client scripts (`main.ts` and `components.ts`), compiles SCSS (`style.scss`), and copies static assets, Handlebars templates, `firebase.json`, and environment files into `dist/`.
+The frontend lives under `src/public/` and is built with TypeScript, Lit (`lit`), Material Web Components (`@material/mwc-*`, `@material/card`, `@material/ripple`), `cbor-web` for client-side CBOR decoding, and `@alenaksu/json-viewer` for interactive payload inspection. Rollup (`rollup.config.js`) bundles client scripts (`main.ts` and `components.ts`), compiles SCSS (`style.scss` and `fallback.scss`), and copies static assets, Handlebars templates, `firebase.json`, and environment files into `dist/`.
 
 ## Directory structure
 
@@ -39,6 +39,7 @@ The frontend lives under `src/public/` and is built with TypeScript, Lit (`lit`)
     - `scripts/components.ts`: Material Web Components and JSON viewer registration bundle.
     - `scripts/common.ts`, `scripts/util.ts`, `scripts/base64url.ts`: Shared interfaces, DOM/fetch helpers, and base64url utilities.
     - `styles/style.scss` & `styles/style.js`: Application styles compiled into `dist/public/styles/style.css`.
+    - `styles/fallback.scss` & `styles/fallback.js`: Standalone styles for `/fallback` compiled into `dist/public/styles/fallback.css` without external font `@import` rules.
     - `tsconfig.json`: Client-side TypeScript configuration used by `@rollup/plugin-typescript`.
 - `src/templates/`: Handlebars HTML views (`index.html`, `layouts/main.html`, and `partials/`).
 - `prod.yaml` & `dev.yaml`: Google App Engine Standard (`nodejs24`) deployment manifests for production (`try-webauthn.appspot.com`) and development (`dev-dot-try-webauthn.appspot.com`).

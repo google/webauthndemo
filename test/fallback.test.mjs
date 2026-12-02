@@ -16,6 +16,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -32,7 +33,9 @@ import {
 } from '../dist/libs/fallback.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const templatesDir = path.join(__dirname, '..', 'dist', 'templates');
+const distDir = path.join(__dirname, '..', 'dist');
+const templatesDir = path.join(distDir, 'templates');
+const stylesDir = path.join(distDir, 'public', 'styles');
 
 test('normalizeFallbackQuery handles empty, single, repeated, and forbidden keys', () => {
   assert.deepEqual(normalizeFallbackQuery(undefined), {
@@ -189,6 +192,8 @@ test('GET /fallback renders unauthenticated HTML with security headers and HTML 
     const body1 = await res1.text();
     assert.match(body1, /Cross-Device Fallback Authentication/);
     assert.match(body1, /No query parameters were included/);
+    assert.match(body1, /href="\/styles\/fallback\.css"/);
+    assert.doesNotMatch(body1, /href="\/styles\/style\.css"/);
     assert.doesNotMatch(body1, /\/scripts\/main\.js/);
     assert.doesNotMatch(body1, /unpkg\.com/);
 
@@ -211,4 +216,27 @@ test('GET /fallback renders unauthenticated HTML with security headers and HTML 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('compiled /styles/fallback.css is standalone and CSP-compliant', () => {
+  const fallbackCssPath = path.join(stylesDir, 'fallback.css');
+  const styleCssPath = path.join(stylesDir, 'style.css');
+
+  assert.equal(fs.existsSync(fallbackCssPath), true);
+  assert.equal(fs.existsSync(styleCssPath), true);
+
+  const fallbackCss = fs.readFileSync(fallbackCssPath, 'utf8');
+  const styleCss = fs.readFileSync(styleCssPath, 'utf8');
+
+  // fallback.css contains standalone fallback page rules and zero external imports or unused UI libs
+  assert.match(fallbackCss, /\.fallback-page/);
+  assert.match(fallbackCss, /\.fallback-card/);
+  assert.doesNotMatch(fallbackCss, /@import/i);
+  assert.doesNotMatch(fallbackCss, /https?:\/\//i);
+  assert.doesNotMatch(fallbackCss, /firebaseui/i);
+  assert.doesNotMatch(fallbackCss, /\.mdc-card/);
+
+  // style.css retains the main-page sidebar preview link while dropping standalone /fallback styles
+  assert.match(styleCss, /\.fallback-sidebar-link/);
+  assert.doesNotMatch(styleCss, /\.fallback-page/);
 });
