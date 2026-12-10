@@ -40,7 +40,6 @@ import {
   type AuthenticatorSelectionCriteria,
   type WebAuthnCredential,
   type AttestationConveyancePreference,
-  type PublicKeyCredentialParameters,
   type PublicKeyCredentialUserEntityJSON,
   type GenerateRegistrationOptionsOpts,
 } from '@simplewebauthn/server';
@@ -183,12 +182,6 @@ router.post('/registerRequest', csrfCheck, authzAPI, async (
     //     }
     //   }
     // }
-    const pubKeyCredParams: PublicKeyCredentialParameters[] = [];
-    // const params = [-7, -35, -36, -257, -258, -259, -37, -38, -39, -8];
-    const params = [-7, -257];
-    for (let param of params) {
-      pubKeyCredParams.push({ type: 'public-key', alg: param });
-    }
     const authenticatorSelection: AuthenticatorSelectionCriteria = {};
     const aa = creationOptions.authenticatorSelection?.authenticatorAttachment;
     const rk = creationOptions.authenticatorSelection?.residentKey;

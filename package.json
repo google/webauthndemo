@@ -4,7 +4,7 @@
   "description": "An example JavaScript Relying Party implementation of the WebAuthn specification.",
   "main": "dist/server.mjs",
   "engines": {
-    "node": ">=20.x"
+    "node": ">=26.0.0"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
@@ -49,7 +49,7 @@
     "@material/mwc-switch": "^0.27.0",
     "@material/mwc-textfield": "^0.27.0",
     "@material/mwc-top-app-bar-fixed": "^0.27.0",
-    "@simplewebauthn/server": "^14.0.3",
+    "@simplewebauthn/server": "^14.2.0",
     "aaguid": "git+https://github.com/agektmr/passkey-authenticator-aaguids.git",
     "cbor-web": "^10.0.12",
     "dotenv": "^18.0.5",

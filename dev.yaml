@@ -1,4 +1,4 @@
-runtime: nodejs24
+runtime: nodejs26
 service: dev
 env_variables:
   NODE_ENV: development

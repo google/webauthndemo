@@ -20,7 +20,7 @@ limitations under the License.
 
 WebAuthnDemo (`https://try-webauthn.appspot.com`) is Google's reference TypeScript Relying Party implementation of the [WebAuthn specification](https://w3c.github.io/webauthn/), designed for testing and inspecting WebAuthn registration (`navigator.credentials.create`) and authentication (`navigator.credentials.get`) ceremonies, CTAP/CBOR structures, and passkey behaviors across web and Android environments.
 
-The backend runs on Node.js (v24+, native ES modules compiled from `.mts` to `.mjs`) using Express, `express-handlebars` for HTML template rendering, and `express-session` persisted to Google Cloud Firestore via `firebase-admin`. Server-side WebAuthn ceremony generation and verification are powered by `@simplewebauthn/server`, with authenticator metadata resolved from `aaguid` (`passkey-authenticator-aaguids`). User sign-in is handled by Firebase Authentication (`firebase` and `firebaseui` on the client, verified on the server via `firebase-admin/auth`).
+The backend runs on Node.js (v26+, native ES modules compiled from `.mts` to `.mjs`) using Express, `express-handlebars` for HTML template rendering, and `express-session` persisted to Google Cloud Firestore via `firebase-admin`. Server-side WebAuthn ceremony generation and verification are powered by `@simplewebauthn/server`, with authenticator metadata resolved from `aaguid` (`passkey-authenticator-aaguids`). User sign-in is handled by Firebase Authentication (`firebase` and `firebaseui` on the client, verified on the server via `firebase-admin/auth`).
 
 The frontend lives under `src/public/` and is built with TypeScript, Lit (`lit`), Material Web Components (`@material/mwc-*`, `@material/card`, `@material/ripple`), `cbor-web` for client-side CBOR decoding, and `@alenaksu/json-viewer` for interactive payload inspection. Rollup (`rollup.config.js`) bundles client scripts (`main.ts` and `components.ts`), compiles SCSS (`style.scss`), and copies static assets, Handlebars templates, `firebase.json`, and environment files into `dist/`.
 
@@ -40,7 +40,7 @@ The frontend lives under `src/public/` and is built with TypeScript, Lit (`lit`)
     - `styles/style.scss` & `styles/style.js`: Application styles compiled into `dist/public/styles/style.css`.
     - `tsconfig.json`: Client-side TypeScript configuration used by `@rollup/plugin-typescript`.
 - `src/templates/`: Handlebars HTML views (`index.html`, `layouts/main.html`, and `partials/`).
-- `prod.yaml` & `dev.yaml`: Google App Engine Standard (`nodejs24`) deployment manifests for production (`try-webauthn.appspot.com`) and development (`dev-dot-try-webauthn.appspot.com`).
+- `prod.yaml` & `dev.yaml`: Google App Engine Standard (`nodejs26`) deployment manifests for production (`try-webauthn.appspot.com`) and development (`dev-dot-try-webauthn.appspot.com`).
 
 ## Build, local development, and deployment
 
