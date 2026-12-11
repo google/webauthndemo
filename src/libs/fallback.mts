@@ -26,6 +26,8 @@ export const FALLBACK_CSP =
 export interface FallbackQueryParam {
   key: string;
   value: string;
+  keyTruncated: boolean;
+  valueTruncated: boolean;
   truncated: boolean;
 }
 
@@ -105,6 +107,8 @@ export function normalizeFallbackQuery(
       params.push({
         key: keyResult.text,
         value: valResult.text,
+        keyTruncated: keyResult.truncated,
+        valueTruncated: valResult.truncated,
         truncated: keyResult.truncated || valResult.truncated,
       });
     }
@@ -127,6 +131,7 @@ export function applyFallbackSecurityHeaders(res: Response): void {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader('Content-Security-Policy', FALLBACK_CSP);
 }
 

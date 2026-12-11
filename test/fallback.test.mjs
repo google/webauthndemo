@@ -64,12 +64,22 @@ test('normalizeFallbackQuery handles empty, single, repeated, and forbidden keys
   );
 });
 
-test('normalizeFallbackQuery truncates oversized values and caps parameter count', () => {
+test('normalizeFallbackQuery truncates oversized keys/values and caps parameter count', () => {
   const longVal = 'x'.repeat(MAX_FALLBACK_PARAM_LENGTH + 50);
   const longResult = normalizeFallbackQuery({ token: longVal });
   assert.equal(longResult.params.length, 1);
+  assert.equal(longResult.params[0].keyTruncated, false);
+  assert.equal(longResult.params[0].valueTruncated, true);
   assert.equal(longResult.params[0].truncated, true);
   assert.equal(longResult.params[0].value.length, MAX_FALLBACK_PARAM_LENGTH + 3);
+
+  const longKey = 'k'.repeat(MAX_FALLBACK_PARAM_LENGTH + 10);
+  const longKeyResult = normalizeFallbackQuery({ [longKey]: 'ok' });
+  assert.equal(longKeyResult.params.length, 1);
+  assert.equal(longKeyResult.params[0].keyTruncated, true);
+  assert.equal(longKeyResult.params[0].valueTruncated, false);
+  assert.equal(longKeyResult.params[0].truncated, true);
+  assert.equal(longKeyResult.params[0].key.length, MAX_FALLBACK_PARAM_LENGTH + 3);
 
   const many = {};
   for (let i = 0; i < MAX_FALLBACK_QUERY_PARAMS + 7; i++) {
@@ -184,9 +194,11 @@ test('GET /fallback renders unauthenticated HTML with security headers and HTML 
     const res1 = await fetch(`${baseUrl}/fallback`);
     assert.equal(res1.status, 200);
     assert.equal(res1.headers.get('cache-control'), 'no-store');
+    assert.equal(res1.headers.get('pragma'), 'no-cache');
     assert.equal(res1.headers.get('referrer-policy'), 'no-referrer');
     assert.equal(res1.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res1.headers.get('x-frame-options'), 'DENY');
+    assert.equal(res1.headers.get('x-robots-tag'), 'noindex, nofollow');
     assert.equal(res1.headers.get('content-security-policy'), FALLBACK_CSP);
 
     const body1 = await res1.text();
@@ -200,6 +212,11 @@ test('GET /fallback renders unauthenticated HTML with security headers and HTML 
     // 2. Trailing slash /fallback/
     const res2 = await fetch(`${baseUrl}/fallback/`);
     assert.equal(res2.status, 200);
+    const body2 = await res2.text();
+    assert.match(
+      body2,
+      /<code>https:\/\/try-webauthn\.appspot\.com\/fallback\?sessionId=demo-session-123&amp;source=hybrid<\/code>/
+    );
 
     // 3. XSS escaping & repeated query params
     const xssUrl =

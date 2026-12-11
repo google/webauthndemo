@@ -903,6 +903,10 @@ const onTxAuthSimpleSiwtch = async (): Promise<void> => {
 
 const getDefaultFallbackUrl = (): string => `${window.location.origin}/fallback`;
 
+const layoutFallbackUrlInput = (): void => {
+  $('#cross-device-fallback-url')?.layout?.();
+};
+
 const onCrossDeviceFallbackUrlSwitch = (): void => {
   const enabled = Boolean($('#switch-cross-device-fallback-url')?.checked);
   const input = $('#cross-device-fallback-url');
@@ -911,6 +915,7 @@ const onCrossDeviceFallbackUrlSwitch = (): void => {
   if (enabled && !input.value.trim()) {
     input.value = getDefaultFallbackUrl();
   }
+  layoutFallbackUrlInput();
 };
 
 const fallbackUrlInput = $('#cross-device-fallback-url');
@@ -930,3 +935,4 @@ $('#signout').addEventListener('click', onSignout);
 $('#save-user-info').addEventListener('click', onUserInfoUpdate);
 $('#switch-tx-auth-simple').addEventListener('click', onTxAuthSimpleSiwtch);
 $('#switch-cross-device-fallback-url')?.addEventListener('change', onCrossDeviceFallbackUrlSwitch);
+$('#drawer')?.addEventListener('MDCDrawer:opened', layoutFallbackUrlInput);

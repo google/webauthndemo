@@ -104,8 +104,8 @@ limitations under the License.
           <tbody>
             {{#each queryParams}}
             <tr>
-              <td><code>{{key}}</code></td>
-              <td><code>{{value}}</code>{{#if truncated}} <span class="fallback-note">(truncated)</span>{{/if}}</td>
+              <td><code>{{key}}</code>{{#if keyTruncated}} <span class="fallback-note">(truncated)</span>{{/if}}</td>
+              <td><code>{{value}}</code>{{#if valueTruncated}} <span class="fallback-note">(truncated)</span>{{/if}}</td>
             </tr>
             {{/each}}
           </tbody>
@@ -119,7 +119,7 @@ limitations under the License.
       {{else}}
       <p class="fallback-empty">
         No query parameters were included in this request. To test passing out-of-band session state,
-        try <a href="/fallback?sessionId=demo-session-123&amp;source=hybrid"><code>{{fallbackUrl}}?sessionId=demo-session-123&amp;source=hybrid</code></a>.
+        try <a href="/fallback?sessionId=demo-session-123&amp;source=hybrid"><code>{{origin}}/fallback?sessionId=demo-session-123&amp;source=hybrid</code></a>.
       </p>
       {{/if}}
     </section>
