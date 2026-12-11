@@ -19,6 +19,7 @@ import express, { Request, Response } from 'express';
 import {
   WebAuthnRegistrationObject,
   WebAuthnAuthenticationObject,
+  CMTGKeyRecordJSON,
   AAGUIDs,
   AAGUID,
 } from '../public/scripts/common';
@@ -36,7 +37,7 @@ import {
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
-  type AuthenticationExtensionsClientInputs,
+  type AuthenticationExtensionsClientInputsFuture,
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
   type AuthenticatorSelectionCriteria,
@@ -217,8 +218,10 @@ router.post('/registerRequest', csrfCheck, authzAPI, async (
       displayName
     } as PublicKeyCredentialUserEntityJSON
 
-    // TODO: Validate
-    const extensions = creationOptions.extensions;
+    const extensions: NonNullable<WebAuthnRegistrationObject['extensions']> = {
+      ...(creationOptions.extensions?.credProps ? { credProps: true } : {}),
+      ...(creationOptions.extensions?.cmtgKeys === true ? { cmtgKeys: true } : {}),
+    };
     const timeout = creationOptions.customTimeout || WEBAUTHN_TIMEOUT;
 
     const options = await generateRegistrationOptions({
@@ -287,10 +290,19 @@ router.post('/registerResponse', csrfCheck, authzAPI, async (
       },
       credentialDeviceType,
       credentialBackedUp,
+      cmtgKeys,
     } = registrationInfo;
     const base64PublicKey = isoBase64URL.fromBuffer(credentialPublicKey);
     const { response, clientExtensionResults } = credential;
     const transports = response.transports || [];
+    const registeredAt = getNow();
+    const cmtgKeyRecords: CMTGKeyRecordJSON[] | undefined =
+      cmtgKeys && cmtgKeys.length > 0
+        ? cmtgKeys.map((key) => ({
+            publicKey: isoBase64URL.fromBuffer(key),
+            lastUsed: registeredAt,
+          }))
+        : undefined;
 
     await storeCredential({
       user_id: user.user_id,
@@ -298,7 +310,7 @@ router.post('/registerResponse', csrfCheck, authzAPI, async (
       credentialPublicKey: base64PublicKey,
       aaguid,
       counter,
-      registered: getNow(),
+      registered: registeredAt,
       user_verifying: registrationInfo.userVerified,
       authenticatorAttachment: req.session.type || "undefined",
       credentialDeviceType,
@@ -308,6 +320,7 @@ router.post('/registerResponse', csrfCheck, authzAPI, async (
       platform: req.useragent?.platform,
       transports,
       clientExtensionResults,
+      ...(cmtgKeyRecords ? { cmtgKeyRecords } : {}),
     });
 
     delete req.session.challenge;
@@ -370,7 +383,7 @@ router.post('/authRequest', csrfCheck, authzAPI, async (
       rpID,
       // Cast allows draft/legacy extension keys (`crossDeviceFallbackUrl`, `txAuthSimple`)
       // that `@simplewebauthn/server` passes through verbatim at runtime.
-      extensions: extensions as AuthenticationExtensionsClientInputs,
+      extensions: extensions as AuthenticationExtensionsClientInputsFuture,
     });
 
     req.session.challenge = options.challenge;
@@ -435,11 +448,34 @@ router.post('/authResponse', csrfCheck, authzAPI, async (
     }
 
     storedCred.counter = authenticationInfo.newCounter;
-    storedCred.last_used = getNow();
+    const now = getNow();
+    storedCred.last_used = now;
+
+    let cmtgKeyStatus: 'known' | 'new' | undefined;
+    if (authenticationInfo.cmtgKeys && authenticationInfo.cmtgKeys.length > 0) {
+      const verifiedKey = isoBase64URL.fromBuffer(authenticationInfo.cmtgKeys[0]);
+      const records = Array.isArray(storedCred.cmtgKeyRecords)
+        ? [...storedCred.cmtgKeyRecords]
+        : [];
+      const existing = records.find((entry) => entry.publicKey === verifiedKey);
+      if (existing) {
+        existing.lastUsed = now;
+        cmtgKeyStatus = 'known';
+      } else {
+        records.push({ publicKey: verifiedKey, lastUsed: now });
+        cmtgKeyStatus = 'new';
+      }
+      storedCred.cmtgKeyRecords = records;
+    }
+
+    await storeCredential(storedCred);
 
     delete req.session.challenge;
     delete req.session.timeout;
-    return res.json(storedCred);
+    return res.json({
+      ...storedCred,
+      ...(cmtgKeyStatus ? { cmtgKeyStatus } : {}),
+    });
   } catch (error: any) {
     console.error(error);
 

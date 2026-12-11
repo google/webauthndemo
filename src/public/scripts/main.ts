@@ -49,7 +49,8 @@ import type {
   RegistrationResponseJSON,
   AuthenticationCredential,
   AuthenticationResponseJSON,
-  AuthenticationExtensionsClientOutputs,
+  AuthenticationExtensionsClientOutputsFuture,
+  AuthenticationExtensionsClientOutputsJSONFuture,
   PublicKeyCredentialCreationOptions,
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptions,
@@ -210,6 +211,7 @@ const collectOptions = (
     ...$('#hints3').value?[$('#hints3').value]:[],
   ];
   const credProps = $('#switch-cred-props').checked || false;
+  const cmtgKeys = $('#switch-cmtg-keys')?.checked || false;
   const tasSwitch = $('#switch-tx-auth-simple').checked || undefined;
   const tas = $('#tx-auth-simple').value.trim() || undefined;
   const fallbackUrlSwitch = $('#switch-cross-device-fallback-url')?.checked || false;
@@ -235,7 +237,10 @@ const collectOptions = (
         userVerification,
         residentKey
       },
-      extensions: { credProps, },
+      extensions: {
+        credProps,
+        ...(cmtgKeys ? { cmtgKeys: true } : {}),
+      },
       customTimeout,
       hints,
       user,
@@ -250,6 +255,9 @@ const collectOptions = (
     }
     if (fallbackUrlSwitch && fallbackUrl) {
       extensions.crossDeviceFallbackUrl = fallbackUrl;
+    }
+    if (cmtgKeys) {
+      extensions.cmtgKeys = true;
     }
     return {
       userVerification,
@@ -361,6 +369,40 @@ async function parseAuthenticationCredential(
   return credJSON;
 }
 
+function toArrayBuffer(value: ArrayBuffer | ArrayBufferView): ArrayBuffer {
+  if (value instanceof ArrayBuffer) {
+    return value;
+  }
+  return value.buffer.slice(
+    value.byteOffset,
+    value.byteOffset + value.byteLength,
+  ) as ArrayBuffer;
+}
+
+function formatAuthDataExtensions(raw: unknown): unknown {
+  if (raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)) {
+    return base64url.encode(toArrayBuffer(raw));
+  }
+  if (Array.isArray(raw)) {
+    return raw.map((item) => formatAuthDataExtensions(item));
+  }
+  if (raw instanceof Map) {
+    const obj: { [key: string]: unknown } = {};
+    for (const [key, value] of raw.entries()) {
+      obj[String(key)] = formatAuthDataExtensions(value);
+    }
+    return obj;
+  }
+  if (raw && typeof raw === 'object') {
+    const obj: { [key: string]: unknown } = {};
+    for (const [key, value] of Object.entries(raw)) {
+      obj[key] = formatAuthDataExtensions(value);
+    }
+    return obj;
+  }
+  return raw;
+}
+
 async function parseAuthData(
   buffer: any
 ): Promise<any> {
@@ -378,7 +420,7 @@ async function parseAuthData(
     aaguid: '',
     credentialID: '',
     credentialPublicKey: '',
-    extensions: {}
+    extensions: {} as unknown,
   };
 
   const rpIdHash = buffer.slice(0, 32);
@@ -421,7 +463,7 @@ async function parseAuthData(
     }
     // Decode extensions
     if (decodedResults[1]) {
-      authData.extensions = decodedResults[1];
+      authData.extensions = formatAuthDataExtensions(decodedResults[1]);
     }
   }
 
@@ -441,6 +483,8 @@ async function parseAuthenticatorData(
       at: false,
       ed: false,
     },
+    counter: 0,
+    extensions: {} as unknown,
   };
 
   const rpIdHash = buffer.slice(0, 32);
@@ -458,17 +502,52 @@ async function parseAuthenticatorData(
     ed: !!(flags & (1 << 7)),
   };
 
+  const counterBuf = buffer.slice(0, 4);
+  buffer = buffer.slice(4);
+  if (counterBuf.byteLength === 4) {
+    authData.counter = new DataView(
+      counterBuf.buffer,
+      counterBuf.byteOffset,
+      4
+    ).getUint32(0, false);
+  }
+
+  if (authData.flags.ed && buffer.byteLength > 0) {
+    try {
+      const decodedResults = cbor.decodeAllSync(buffer.slice(0));
+      if (decodedResults[0]) {
+        authData.extensions = formatAuthDataExtensions(decodedResults[0]);
+      }
+    } catch (err) {
+      console.warn('Failed to decode authenticatorData extensions:', err);
+    }
+  }
+
   return authData;
 }
 
 function parseClientExtensionResults(
   credential: RegistrationCredential | AuthenticationCredential
-): AuthenticationExtensionsClientOutputs {
-  const clientExtensionResults: AuthenticationExtensionsClientOutputs = {};
+): AuthenticationExtensionsClientOutputsJSONFuture {
+  const clientExtensionResults: AuthenticationExtensionsClientOutputsJSONFuture = {};
   if (credential.getClientExtensionResults) {
-    const extensions: AuthenticationExtensionsClientOutputs = credential.getClientExtensionResults();
+    const extensions: AuthenticationExtensionsClientOutputsFuture = credential.getClientExtensionResults();
     if (extensions.credProps) {
       clientExtensionResults.credProps = extensions.credProps;
+    }
+    if (Array.isArray(extensions.cmtgKeys)) {
+      clientExtensionResults.cmtgKeys = extensions.cmtgKeys
+        .map((entry) => {
+          const rawSig = (entry as { signature?: ArrayBuffer | ArrayBufferView | string })?.signature;
+          if (rawSig instanceof ArrayBuffer || ArrayBuffer.isView(rawSig)) {
+            return { signature: base64url.encode(toArrayBuffer(rawSig)) };
+          }
+          if (typeof rawSig === 'string') {
+            return { signature: rawSig };
+          }
+          return undefined;
+        })
+        .filter((entry): entry is { signature: string } => entry !== undefined);
     }
   }
   return clientExtensionResults;
@@ -529,10 +608,15 @@ const listCredentials = async (): Promise<void> => {
             <dd>${(new Date(cred.registered)).toLocaleString()}</dd>`:''}
             ${extensions?.credProps ? html`
             <dt>Credential Properties Extension</dt>`:''}
-            ${extensions.credProps?.rk ? html`
+            ${extensions?.credProps?.rk ? html`
             <dd>Discoverable Credentials: ${extensions.credProps.rk?'true':'false'}</dd>`:''}
-            ${extensions.credProps?.authenticatorDisplayName ? html`
+            ${extensions?.credProps?.authenticatorDisplayName ? html`
             <dd>Authenticator display name: ${extensions.credProps.authenticatorDisplayName}</dd>`:''}
+            ${cred.cmtgKeyRecords && cred.cmtgKeyRecords.length > 0 ? html`
+            <dt>CMTG Keys (${cred.cmtgKeyRecords.length})</dt>
+            ${cred.cmtgKeyRecords.map((record, index) => html`
+            <dd>Group ${index + 1}: ${record.publicKey} (Last used: ${(new Date(record.lastUsed)).toLocaleString()})</dd>
+            `)}`:''}
             <dt>Public Key</dt>
             <dd>${cred.credentialPublicKey}</dd>
             <dt>Credential ID</dt>
@@ -598,15 +682,7 @@ const registerCredential = async (opts: WebAuthnRegistrationObject): Promise<any
   const rawId = base64url.encode(credential.rawId);
   const clientDataJSON = base64url.encode(credential.response.clientDataJSON);
   const attestationObject = base64url.encode(credential.response.attestationObject);
-  const clientExtensionResults: AuthenticationExtensionsClientOutputs = {};
-
-  // if `getClientExtensionResults()` is supported, serialize the result.
-  if (credential.getClientExtensionResults) {
-    const extensions: AuthenticationExtensionsClientOutputs = credential.getClientExtensionResults();
-    if (extensions.credProps) {
-      clientExtensionResults.credProps = extensions.credProps;
-    }
-  }
+  const clientExtensionResults = parseClientExtensionResults(credential);
   let transports: any[] = [];
 
   // if `getTransports()` is supported, serialize the result.
@@ -679,15 +755,7 @@ const authenticate = async (opts: WebAuthnAuthenticationObject): Promise<any> =>
   const signature = base64url.encode(credential.response.signature);
   const userHandle = credential.response.userHandle ?
     base64url.encode(credential.response.userHandle) : undefined;
-  const clientExtensionResults: AuthenticationExtensionsClientOutputs = {};
-
-  // if `getClientExtensionResults()` is supported, serialize the result.
-  if (credential.getClientExtensionResults) {
-    const extensions: AuthenticationExtensionsClientOutputs = credential.getClientExtensionResults();
-    if (extensions.credProps) {
-      clientExtensionResults.credProps = extensions.credProps;
-    }
-  }
+  const clientExtensionResults = parseClientExtensionResults(credential);
 
   const encodedCredential = {
     id: credential.id,
@@ -707,7 +775,10 @@ const authenticate = async (opts: WebAuthnAuthenticationObject): Promise<any> =>
   console.log('[AuthenticationResponseJSON]', parsedCredential);
 
   // Verify and store the credential.
-  await _fetch('/webauthn/authResponse', encodedCredential);
+  const authResult = await _fetch('/webauthn/authResponse', encodedCredential);
+  if (authResult?.cmtgKeyStatus) {
+    parsedCredential.cmtgKeyStatus = authResult.cmtgKeyStatus;
+  }
 
   return parsedCredential;
 };
@@ -865,7 +936,12 @@ const onAuthenticate = async (): Promise<void> => {
     const parsedCredential = await authenticate(opts);
     // Prepended `ID-` is necessary to avoid IDs start with a number.
     rippleCard(`ID-${parsedCredential.id}`);
-    showSnackbar('Authentication succeeded!', parsedCredential);
+    const message = parsedCredential.cmtgKeyStatus === 'known'
+      ? 'Authentication succeeded! (CMTG Key: known trust group)'
+      : parsedCredential.cmtgKeyStatus === 'new'
+        ? 'Authentication succeeded! (CMTG Key: new trust group)'
+        : 'Authentication succeeded!';
+    showSnackbar(message, parsedCredential);
     listCredentials();
   } catch (e: any) {
     console.error(e);
@@ -936,3 +1012,21 @@ $('#save-user-info').addEventListener('click', onUserInfoUpdate);
 $('#switch-tx-auth-simple').addEventListener('click', onTxAuthSimpleSiwtch);
 $('#switch-cross-device-fallback-url')?.addEventListener('change', onCrossDeviceFallbackUrlSwitch);
 $('#drawer')?.addEventListener('MDCDrawer:opened', layoutFallbackUrlInput);
+
+if (typeof (PublicKeyCredential as any)?.getClientCapabilities === 'function') {
+  (PublicKeyCredential as any).getClientCapabilities()
+    .then((caps: Record<string, boolean>) => {
+      const formfield = $('#switch-cmtg-keys')?.closest('mwc-formfield');
+      if (!formfield || typeof caps?.['extension:cmtgKeys'] !== 'boolean') {
+        return;
+      }
+      const status = caps['extension:cmtgKeys'] ? 'supported' : 'unsupported';
+      formfield.setAttribute(
+        'title',
+        `Request Credential Manager Trust Group Keys (cmtgKeys) extension (browser reports: ${status}).`,
+      );
+    })
+    .catch(() => {
+      // Ignore capability lookup errors on older/restricted browsers
+    });
+}

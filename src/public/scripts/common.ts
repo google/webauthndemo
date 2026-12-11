@@ -15,7 +15,7 @@
  */
 
 import type {
-  AuthenticationExtensionsClientInputs,
+  AuthenticationExtensionsClientInputsFuture,
   CredentialDeviceType,
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
@@ -37,7 +37,7 @@ export interface UserInfo {
  *   (https://github.com/w3c/webauthn/pull/2380)
  */
 export interface ExtendedAuthenticationExtensionsClientInputs
-  extends AuthenticationExtensionsClientInputs {
+  extends AuthenticationExtensionsClientInputsFuture {
   txAuthSimple?: string;
   crossDeviceFallbackUrl?: string;
 }
@@ -75,6 +75,11 @@ export interface WebAuthnAuthenticationObject extends Omit<PublicKeyCredentialRe
 export type user_id = string;
 export type credential_id = string;
 
+export interface CMTGKeyRecordJSON {
+  publicKey: string
+  lastUsed: number
+}
+
 export interface StoredCredential {
   user_id: user_id
   // User visible identifier.
@@ -92,7 +97,8 @@ export interface StoredCredential {
   last_used?: number // last used epoc time,
   credentialDeviceType?: CredentialDeviceType,
   credentialBackedUp?: boolean,
-  clientExtensionResults?: any
+  clientExtensionResults?: any,
+  cmtgKeyRecords?: CMTGKeyRecordJSON[]
 }
 
 export interface AAGUID {

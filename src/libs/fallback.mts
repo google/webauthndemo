@@ -225,6 +225,12 @@ export function sanitizeAuthenticationExtensions(
       }
       continue;
     }
+    if (key === 'cmtgKeys') {
+      if (value === true) {
+        sanitized.cmtgKeys = true;
+      }
+      continue;
+    }
     (sanitized as Record<string, unknown>)[key] = value;
   }
 
