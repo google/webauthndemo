@@ -127,6 +127,20 @@ export default () => {
         preferBuiltins: false
       }),
     ]
+  }, {
+    input: path.join(clientSrc, 'styles', 'fallback.js'),
+    output: {
+      file: path.join(clientDst, 'styles', 'fallback.js'),
+      format: 'esm',
+      assetFileNames: '[name][extname]',
+    },
+    plugins: [
+      scss({
+        name: 'fallback.css',
+        outputStyle: 'compressed',
+        silenceDeprecations: ['legacy-js-api'],
+      }),
+    ]
   }];
 };
 

@@ -152,3 +152,15 @@ json-viewer {
   font-size: 12px;
   overflow: scroll;
 }
+
+.fallback-sidebar-link {
+  margin-top: 4px;
+  font-size: 12px;
+  a {
+    color: rgb(0, 150, 136);
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
